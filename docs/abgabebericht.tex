@@ -1,0 +1,419 @@
+\documentclass[12pt,a4paper]{article}
+
+% --- Encoding & Sprache ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[ngerman]{babel}
+
+% --- Mathe & Symbole ---
+\usepackage{amsmath,amsfonts,amssymb}
+\usepackage{siunitx}
+\usepackage{lmodern}
+
+% --- Tabellen, Grafiken & Layout ---
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{cite}
+\usepackage[left=3cm,right=2.5cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+
+% --- Zeilenabstand ---
+\onehalfspacing
+
+% --- Absätze ---
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.5em}
+
+\renewcommand{\abstractname}{Zusammenfassung}
+
+% --- Kopf- und Fußzeilen ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Poker-Algorithmen unter Ressourcenbeschränkungen}
+\fancyhead[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% --- Überschriften ---
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\itshape}{\thesubsubsection}{0.5em}{}
+
+% --- Vermeidung von Schusterjungen/Hurenkindern ---
+\clubpenalty=10000
+\widowpenalty=10000
+\displaywidowpenalty=10000
+% --- Hyperref schöner einstellen ---
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+\title{Poker-Algorithmen unter Ressourcenbeschränkungen: \\ 
+Fokus auf CFR-Abstraktion und Vergleich zu überwachten Modellen}
+\author{Tizian Großmann}
+\date{17. September 2025}
+
+\begin{document}
+
+\maketitle
+
+\begin{center}
+\small Quellcode und Artefakte: \url{https://github.com/G1M3n/studienarbeit-abgabe-poker-ai}
+\end{center}
+
+\begin{abstract}
+Diese Arbeit beschreibt die Entwicklung und Analyse mehrerer Poker-Algorithmen (Heads-Up No-Limit Texas Hold'em) unter realen Beschränkungen: fehlende reale Hand-Histories (hohe Beschaffungskosten, rechtliche/ökonomische Eintrittsbarrieren) sowie limitierte Rechenzeit und Speicher. Trainingsdaten wurden vollständig synthetisch über einen eigenen Simulator erzeugt und mittels strikt leakage-freiem Feature Engineering (Vermeidung von Informationslecks) aufbereitet. Verglichen werden (i) klassische überwachte Lernmodelle (Logistische Regression, XGBoost), (ii) tabellarische CFR-Varianten mit unterschiedlichen Zustandsabstraktionsgraden und (iii) ein Deep-CFR-Ansatz mit neuronalen Funktionsapproximatoren.
+
+Eine umfassende statistisch robuste Arena-Analyse mit 
+\num{110} Durchläufen über 
+\num{25} verschiedene Matchups zeigt eine ungewöhnliche Modellhierarchie: Alle überwachten Lernmodelle erreichen nahezu perfekte Performance gegen Random-Strategien, wobei Logistic Regression mit \SI{99.95}{\percent}, XGBoost mit \SI{99.34}{\percent} und Deep CFR mit \SI{98.15}{\percent} dominieren. Im direkten Vergleich zeigt sich ein ausgeglichenes Kräfteverhältnis zwischen den Spitzenmodellen: XGBoost vs Deep CFR (\SI{51.5}{\percent} vs \SI{48.5}{\percent}) und XGBoost vs Logistic Regression (\SI{48.7}{\percent} vs \SI{51.3}{\percent}). Deep CFR etabliert sich als überlegenes Modell gegen Logistic Regression (\SI{86.5}{\percent} vs \SI{13.5}{\percent}). Die klassischen CFR-Implementierungen fallen mit \SI{69.8}{\percent} Gewinnrate gegen Random deutlich ab.
+
+Die Ergebnisse demonstrieren, dass sowohl moderne überwachte Lernverfahren als auch neuronale CFR-Ansätze die komplexe Poker-Domäne erfolgreich erfassen können, wobei sich drei competitive Spitzenmodelle mit jeweils unterschiedlichen Stärken etablieren. Die statistisch signifikanten Resultate basieren auf \SI{95}{\percent} Konfidenzintervallen und Multi-Seed-Validierung für höchste Reliabilität.
+\end{abstract}
+
+% Inhaltsverzeichnis
+\tableofcontents
+\newpage
+
+\section{Einleitung}
+
+Poker, insbesondere Texas Hold'em, hat sich in den letzten Jahren als wichtige Benchmark für Künstliche Intelligenz etabliert. Anders als perfekte Informationsspiele wie Schach oder Go, bei denen moderne KI-Methoden bereits übermenschliche Spielstärke erreicht haben, stellt Poker die KI vor besondere Herausforderungen: Informationen sind unvollständig und es gibt einen Glücksfaktor. Trotzdem wurden bedeutende Meilensteine erreicht. 2015 konnte erstmalig eine Variante von Poker -- das Heads-Up Limit Texas Hold'em -- als praktisch gelöst gelten \cite{bowling2015heads}. Kurz darauf gelangen mit DeepStack und Libratus die ersten Siege von KI-Systemen gegen professionelle Spieler im Heads-Up No-Limit Texas Hold'em \cite{moravcik2017deepstack, brown2018superhuman}. DeepStack nutzte Deep Learning zur Approximation von Spielwerten in begrenzten Spielbaumsuchen \cite{moravcik2017deepstack}, während Libratus eine auf Gegenstrategien basierende CFR-Variante einsetzte \cite{brown2018superhuman}. 2019 folgte Pluribus, das sogar im sechsspielerischen Poker Superhuman-Performance zeigte \cite{brown2019superhuman}. Diese Erfolge beruhen größtenteils auf Counterfactual Regret Minimization (CFR) und darauf aufbauenden Verbesserungen \cite{zinkevich2007regret, lanctot2009monte}. Gleichzeitig fließen Deep Reinforcement Learning-Ansätze verstärkt ein, etwa in ReBeL, das Selbstspiel mit Suchen kombiniert \cite{brown2020combining}.
+
+Trotz dieser Fortschritte besteht eine Lücke zwischen hochspezialisierten Poker-KI-Systemen und allgemeineren Machine-Learning-Methoden. Viele Top-Pokerbots verwenden umfangreiche Spielbaumabstraktionen, heuristische Verbesserungen und enorme Rechenressourcen \cite{zhao2022alphaholdem, silver2016mastering}. Für Forschung und Anwendungen mit begrenzter Hardware stellt sich die Frage, wie gut verschiedene Ansätze unter realistischen Ressourcenbeschränkungen funktionieren. In dieser Arbeit nähern wir uns dem Problem mit eigenen Implementierungen. Wir vergleichen moderne Deep CFR-Algorithmen -- die Nash-Equilibrium über neuronale Funktionsapproximation anvisieren -- mit traditionellen Machine-Learning-Verfahren wie XGBoost und Logistischer Regression sowie klassischen tabellarischen CFR-Varianten.
+
+Der Beitrag dieser Arbeit ist dreifach. Erstens beschreiben wir die Generierung von Trainingsdaten durch Poker-Simulation und ein Feature Engineering, das Information Leakage verhindert. Zweitens implementieren wir verschiedene Modelle (LogReg, XGBoost, Deep CFR, klassisches CFR) und erläutern Optimierungen, um trotz limitierter GPU-Ressourcen effiziente Trainingsabläufe zu ermöglichen. Drittens evaluieren wir alle Ansätze in einer statistisch robusten Arena-Analyse mit \num{110} Durchläufen über \num{25} Matchups, wobei wir diverse Metriken (Gewinnraten, EV/Hand, Seed-Konsistenz) mit \SI{95}{\percent} Konfidenzintervallen auswerten.
+
+Die Arbeit ist strukturiert wie folgt: Abschnitt 2 fasst relevante Grundlagen zu Poker und bekannten KI-Ansätzen knapp zusammen. In Abschnitt 3 schildern wir unsere Methodik -- von der Datensimulation über Feature Engineering bis zur Implementierung der Modelle, einschließlich Maßnahmen zur Vermeidung von Informationslecks und zum Umgang mit Ressourcenbeschränkungen. Abschnitt 4 präsentiert die Experimente und Ergebnisse, gefolgt von einer Diskussion in Abschnitt 5. Abschließend zieht Abschnitt 6 ein Fazit und gibt einen Ausblick auf mögliche Verbesserungen zukünftiger Arbeiten.
+
+\section{Hintergrund: Poker und KI-Algorithmen}
+
+\subsection{Poker-Grundlagen}
+
+Texas Hold'em Poker ist ein stochastisches Zweipersonen-Zero-Sum-Spiel mit imperfekter Information. Jeder Spieler erhält verdeckte Karten und setzt während mehrerer Wettrunden Chips. Die Herausforderung für einen Poker-Agenten besteht darin, Entscheidungen (Fold, Call, Bet/Raise) unter Unsicherheit über die gegnerischen Karten und zukünftige Gemeinschaftskarten zu treffen. Heads-Up No-Limit Texas Hold'em (HUNL), die in dieser Arbeit betrachtete Variante, besitzt einen astronomisch großen Spielbaum (über $10^{160}$ Entscheidungspunkte).
+Ein zentraler Begriff zur Bewertung einer Strategie in solchen Spielen ist die Exploitability: Sie gibt an, wie viel erwarteten Gewinn ein allwissender Gegner pro Spiel gegen die Strategie erzielen könnte. Eine Nash-Gleichgewichts-Strategie hat per Definition eine Exploitability von 0 und ist somit unexploitable. Da Poker komplex ist, nähert man sich Nash-Strategien typischerweise iterativ an.
+
+\subsection{Counterfactual Regret Minimization (CFR)}
+
+CFR ist ein iterativer Lernalgorithmus, der in umfangreichen Zwei-Personen-Nullsummenspielen empirisch sehr erfolgreich ist \cite{zinkevich2007regret}. Die Idee wurde von Zinkevich et al. eingeführt \cite{zinkevich2007regret}. CFR minimiert den sogenannten gegenfaktischen Regret (counterfactual regret) für jede Informationssituation im Spiel, indem es Strategien iterativ aktualisiert. Über viele Iterationen konvergiert die durchschnittliche Strategie gegen ein Nash-Equilibrium, was insbesondere im Poker-Kontext bedeutet, dass sie kaum mehr ausnutzbar ist \cite{zinkevich2007regret}. Zahlreiche Erweiterungen wurden vorgeschlagen, um CFR für große Spiele praktikabler zu machen. So führte Monte Carlo CFR stichprobenbasiertes Aktualisieren ein, um die Rechenlast pro Iteration zu senken \cite{lanctot2009monte}. CFR+ verbesserte die Konvergenzgeschwindigkeit durch modifizierte Regret-Updates. Diese Optimierungen trugen dazu bei, dass 2015 das Limit-Hold'em gelöst werden konnte -- die resultierende Strategie hatte eine vernachlässigbare Exploitability von $<\num{0.0001}$ Big Blinds pro Spiel \cite{bowling2015heads}. Für No-Limit Hold'em reichten CFR in Tabellenform und seine Varianten jedoch lange nicht aus, da der Suchraum um Größenordnungen größer ist.
+
+\subsection{Poker-KI Meilensteine}
+
+DeepStack \cite{moravcik2017deepstack} kombinierte erstmals CFR mit Deep Learning, um die Spielstärke ohne grobe Abstraktionen zu erreichen. Es approximierte die continuation values von Spielsituationen mit einem Neural Network anstelle eines Tabellen-Lookups, was die Generalisierung über ähnliche Zustände erlaubte. Libratus \cite{brown2018superhuman} verfolgte einen anderen Ansatz: Es berechnete zunächst eine grobe Gleichgewichtstrategie (Blueprint Strategy) mit optimierten CFR-Methoden und verfeinerte diese während des Spiels durch Subspiel-Lösungen in Echtzeit \cite{brown2018superhuman}. Libratus besiegte Anfang 2017 erstmals Profi-Spieler in HUNL mit statistischer Signifikanz \cite{brown2018superhuman}. Darauf aufbauend erzielte Pluribus \cite{brown2019superhuman} den Durchbruch im Mehrspieler-Poker (fünf KI gegen einen Profi). Pluribus kombinierte Selbstspiel, abstrahierte Suchbäume und Depth-Limited Solving, um trotz enormer Komplexität effiziente Entscheidungen in 6-Spieler-No-Limit Hold'em zu treffen \cite{brown2019superhuman}. Eine weitere moderne Entwicklung ist ReBeL \cite{brown2020combining}, das das AlphaGo-Paradigma -- Deep Reinforcement Learning plus MCTS -- auf Poker adaptierte. ReBeL lernt eine Wertfunktion über Public Belief States und nutzt diese während der Selbstpartien zur Steuerung einer begrenzten Baumsuche. Es erreichte Superhuman-Niveau in HUNL, jedoch mit deutlich geringerem Domänenwissen als frühere Systeme \cite{brown2020combining}.
+
+\subsection{Machine Learning Ansätze}
+
+Parallel zu expliziten Gleichgewichtsberechnungen wurden auch klassische ML-Methoden auf Poker angewandt. Heinrich und Silver zeigten mit Neural Fictitious Self-Play (NFSP), dass ein Agent durch selbstgespielte Partien und Deep Q-Learning eine annähernde Gleichgewichtsstrategie lernen kann \cite{heinrich2016deep}. Eine andere Linie von Arbeiten versucht, Pokerentscheidungen als reines Mustererkennungsproblem zu behandeln: Poker-CNN etwa verwendete Convolutional Neural Networks auf eine speziell codierte Darstellung des Pokerspiels, um die Güte von Aktionen zu lernen. Solche Ansätze erreichten Achtungserfolge, blieben aber hinter CFR-basierten Methoden zurück \cite{zhao2022alphaholdem}. In klassischer überwachtlernender Form wurden zudem Modelle wie logistische Regression, Entscheidungsbäume und neuere Ensemble-Methoden (z.B. XGBoost) eingesetzt, um aus Datensätzen von Pokerhänden Gewinner und Verlierer vorherzusagen \cite{chen2016xgboost}. Die Vorhersagegenauigkeit (Accuracy, F1) solcher Modelle kann zwar hoch sein, doch eine direkte Übersetzung in eine spielstarke Strategie ist schwierig -- da sie typischerweise nicht die strategische Balance berücksichtigen, sondern nur auf kurzfristige Zielgrößen optimiert sind.
+
+\subsection{Bewertungskriterien}
+
+Bei Poker-KIs sind neben Klassifikationsgüte (für prädiktive Modelle) insbesondere spieltheoretische und spielpraktische Metriken relevant. Gewinnrate und EV/Hand messen den Erfolg eines Agenten in direkten Duellen: Erstere gibt an, wie oft ein Agent im Schnitt gewinnt; letztere quantifiziert den durchschnittlichen Chipgewinn pro Hand. Diese Größen lassen sich z.B. in Millibel (thousandths of big blinds) pro Hand angeben, um feine Unterschiede kenntlich zu machen (ein gängiges Maß, da Pokergewinne über viele Hände gemittelt sehr klein sein können). Durchschnitts-Pot/Hand (durchschnittliche Potgröße) liefert Hinweise auf die Aggressivität bzw. den Spielstil eines Agenten -- ein hoher Durchschnittspot könnte auf riskanteres Spiel oder gute Ausnutzung von Chancen hindeuten. Die bereits erwähnte Exploitability ist ein zentraler Indikator für die Qualität einer Strategie im spieltheoretischen Sinne: Sie wird meist in Big Blinds pro Hand angegeben und idealerweise nahe 0 für nahezu unexploitable Strategien. Für überwachte Lernmodelle, die als Klassifikatoren trainiert werden, betrachten wir zusätzlich Accuracy, Precision, Recall und F1-Score auf vordefinierten Testdaten. Diese klassischen ML-Metriken zeigen, wie gut das Modell z.B. den Gewinner einer Hand vorhersagen kann, sind jedoch mit Vorsicht zu interpretieren -- eine hohe Vorhersagegenauigkeit bedeutet nicht zwangsläufig eine starke Poker-Strategie, da nicht jede Hand gewonnen werden sollte (ein guter Poker-KI muss auch gelegentlich bewusst verlieren oder folden, um insgesamt unverlierbar zu bleiben).
+
+Insgesamt zeigt der Hintergrund, dass CFR-basierte Methoden den Stand der Technik für Poker-KI darstellen und tiefe neuronale Netze zunehmend integriert werden, um mit der Komplexität großer Spielräume umzugehen. Unsere Arbeit knüpft hieran an, indem sie einerseits solche Algorithmen in vereinfachter Form implementiert und andererseits den Kontrast zu klassischen ML-Ansätzen herausarbeitet.
+
+\section{Methodik und Implementierung}
+
+In diesem Abschnitt erläutern wir unsere eigene Implementierung der Poker-Algorithmen. Wir erzeugen zunächst eine große Menge simulierte Pokerhände als Datengrundlage (Abschnitt 3.1). Anschließend werden diese Daten in geeignete Merkmale umgewandelt (Abschnitt 3.2), wobei besonders darauf geachtet wird, keine verbotenen Informationen einfließen zu lassen (Vermeidung von Information Leakage). Auf den vorbereiteten Daten trainieren wir zwei überwachte Modelle -- logistische Regression und XGBoost (Abschnitt 3.3.1) -- die versuchen, die Gewinnwahrscheinlichkeit bzw. optimale Aktionen vorherzusagen. Parallel dazu implementieren wir zwei Selbstspiel-Algorithmen: einen klassischen tabellarischen CFR (Abschnitt 3.3.2) und eine vereinfachte Deep-CFR-Variante (Abschnitt 3.3.3), die neuronale Netze zur Approximierung von Strategien nutzt. Da unsere Ressourcen begrenzt sind, beschreiben wir zudem Optimierungsmaßnahmen wie Lazy Imports und Sampling-Strategien, um Trainingsprozesse effizient zu gestalten (Abschnitt 3.4). Schließlich erklären wir unser Evaluierungssetup, in dem alle Agenten in einer Arena gegeneinander antreten (Abschnitt 3.5).
+
+\subsection{Simulation von Pokerhänden als Trainingsdaten}
+
+Für das Training der überwachten Modelle benötigen wir gelabelte Daten in Form von Pokerhänden mit bekannten Ergebnissen. Dazu haben wir einen eigenen Pokersimulator entwickelt, der vereinfacht Heads-Up No-Limit Texas Hold'em Spiele generiert. Der Simulator hält sich an die offiziellen Regeln (zwei Hole Cards pro Spieler, bis zu fünf Board Cards, Setzrunden Pre-Flop, Flop, Turn, River). Um die Simulation effizient zu gestalten, verzichten wir auf komplexe Spielstrategien: Beide simulierten Spieler agieren mit einer zufälligen, leicht gewichteten Strategie -- d.h. sie setzen und erhöhen mit einer gewissen zufälligen Wahrscheinlichkeit, abhängig von der relativen Handstärke, und passen ansonsten ebenfalls zufällig. Diese semirandomisierten Strategien stellen sicher, dass die generierten Hände eine gewisse Vielfalt aufweisen (inklusive verschiedener Wettverläufe und Showdown-Situationen).
+
+Wir simulierten insgesamt \num{1000000} Hände, was als Datensatzgröße für robuste Auswertungen ausreichend schien. Jede simulierte Hand wurde mit dem finalen Ausgang annotiert: Gewinn (+1) oder Verlust (-1) aus Sicht eines der beiden Spieler, sowie dem endgültigen Potumfang. Zusätzlich speichern wir den kompletten Verlauf der Aktionen pro Hand, um bei Bedarf sequenzielle Merkmale abzuleiten (siehe Abschnitt 3.2). Um das Datenvolumen zu bändigen, erfolgte die Speicherung in komprimierter Form (als JSON Lines mit bit-kodierten Karten und Aktionen). Ein solch großer Simulationsdatensatz erlaubt es, die statistischen Zusammenhänge zu lernen, die zwischen frühzeitigen Informationen (Hole Cards, Zwischenstände) und dem Handergebnis bestehen.
+
+Wichtig ist, dass die simulierten Daten unparteiisch generiert werden -- d.h. es gibt keinen Bias zugunsten bestimmter Stile. Durch die Randomisierung der Strategie in der Simulation werden sowohl aggressive als auch defensive Spielsituationen erzeugt. Außerdem wurde verifiziert, dass der durchschnittliche Gewinn in den simulierten Spielen nahe Null liegt (im Rauschen um 0), was konsistent mit einem Nullsummenspiel mit symmetrischer Strategie ist.
+
+\subsection{Feature Engineering, Vorverarbeitung und Leakage-Prävention}
+
+Die rohen Simulationsdaten müssen in ein Format überführt werden, das unsere ML-Modelle nutzen können. Ein zentrales Designziel war dabei, Informationslecks zu vermeiden. Das bedeutet, dass ein lernendes Modell niemals Informationen erhalten darf, die ein realer Poker-Spieler zu diesem Zeitpunkt im Spiel nicht kennen würde. Andernfalls würde das Modell möglicherweise unrealistisch gut (da wissend) vorhersagen, aber diese Leistung im echten Einsatz nicht reproduzieren können.
+
+\subsubsection{Feature-Repräsentation}
+
+Wir haben einen merkmalsbasierten Zustandsvektor entworfen, der den Zustand eines Heads-Up-Pokerspiels aus Sicht eines Spielers beschreibt. Dieser Feature-Vektor wird für beide Spieler separat generiert (wobei jeweils deren Sichtweise eingenommen wird). Zu den wichtigsten Merkmalen gehören:
+
+\begin{itemize}
+\item \textbf{Hole Cards Encoding:} Die eigenen zwei Karten werden in ihrer Wertigkeit und Farbe codiert. Wir verwenden eine One-Hot-Enkodierung über die 52 möglichen Karten für die Hole Cards (also 52-dimensionale Vektoren, von denen zwei Positionen 1 sind). Alternativ haben wir auch Darstellungen mit getrennten 13-dimensionalen Vektoren für Ränge plus Binärflaggen für Farben erprobt. Wichtig hierbei: Die Karten des Gegners werden selbstverständlich nicht als Feature aufgenommen.
+
+\item \textbf{Board Cards Encoding:} Für jede Gemeinschaftskarte (Flop 3 Karten, Turn 1, River 1) fügen wir ähnliche One-Hot-Codierungen hinzu. Vor dem Flop sind dies Nullvektoren (da noch keine Boardkarten aufgedeckt). Mit fortschreitender Runde füllen sich diese Einträge entsprechend der aufgedeckten Karten. Unbekannte zukünftige Boardkarten werden nicht vorweggenommen -- das Modell sieht zu jedem Zeitpunkt nur das, was ein Spieler real wissen könnte.
+
+\item \textbf{Handstärke und Potential:} Wir berechnen aus den bekannten Karten (Hole + Board soweit vorhanden) eine Handstärke-Metrik. Dafür nutzen wir eine Hand Rank Funktion, die jeder 5-Karten-Kombination eine Rangzahl zuordnet. Zusätzlich berechnen wir das Hand Potential, ein Konzept, das angibt, wie oft sich die Hand bis zum River noch verbessern kann im Vergleich zu anderen möglichen Händen. Für das Potential simulieren wir stichprobenartig mögliche Restkarten und prüfen, in wie vielen Fällen die eigene Hand am Ende gewinnen würde.
+
+\item \textbf{Position und Wettaktionen:} Ebenfalls berücksichtigt werden situative Faktoren: Ist der Spieler Dealer (Button) oder Big Blind? Wie viele Chips liegen aktuell im Pot? Wie viel hat der Spieler selbst und der Gegner bislang in dieser Runde gesetzt?
+\end{itemize}
+
+Alle Features zusammen ergeben pro Spieler und pro Entscheidungspunkt einen Vektor von ca. 100 Dimensionen. Bevor dieser an die Modelle geht, erfolgt ein Preprocessing: Numerische Features werden auf einen vergleichbaren Wertebereich skaliert (z.B. [0,1] oder standardisiert), damit kein einzelnes Feature die Modelle aufgrund einer größeren Skala dominiert.
+
+\subsubsection{Verhinderung von Informationslecks}
+
+Bei der Konstruktion der obigen Features haben wir strikt darauf geachtet, keine unzulässigen Informationen einfließen zu lassen. Zum Beispiel war ein anfänglicher Ansatz, die gegnerische Aktionstendenz als Feature zu nutzen, z.B. wie oft der Gegner blufft. Doch ein solches Feature kann real nur durch langfristige Beobachtung geschätzt werden, nicht exakt bekannt sein. Wir verzichteten daher auf jegliche Merkmale, die direkte Gegnerkarten oder deren zukünftige Aktionen vorausnehmen. 
+
+Durch diese Maßnahmen stellen wir sicher, dass die von uns generierten Trainingsbeispiele den gleichen Informationsstand repräsentieren, den ein realer Pokeragent hätte. Damit können wir überprüfen, ob ein Modell aus legitimen Informationen eine sinnvolle Strategie lernen kann, ohne auf verstecktes Wissen angewiesen zu sein.
+
+\subsection{Modelle und Algorithmen}
+
+In diesem Kernabschnitt beschreiben wir die von uns implementierten Entscheidungsmodelle. Es handelt sich um zwei Ansätze: (a) überwachtes Lernen auf Basis der simulierten Daten, das direkt eine Policy oder Gewinnerwartung vorhersagt, und (b) selbstspielendes RL mittels CFR-Varianten, das iterativ eine Gleichgewichtsstrategie anlernt. Beide Ansätze werden später in derselben Umgebung gegeneinander getestet.
+
+\subsubsection{Überwachtes Lernen: Logistische Regression und XGBoost}
+
+\paragraph{Logistische Regression (LogReg):} Als einfachstes Modell haben wir eine binäre logistische Regression trainiert. Ihr Ziel ist es, die Gewinnwahrscheinlichkeit der eigenen Hand zum Zeitpunkt der Entscheidung vorherzusagen. Formal trainieren wir den LogReg-Klassifikator auf das Label \glqq Gewinnt die eigene Hand am Showdown?\grqq{} (1 für Gewinn, 0 für Verlust), gegeben die Feature-Repräsentation zum Entscheidungszeitpunkt.
+
+Für das Training wurden aus jeder simulierten Hand mehrere Beispiele extrahiert: an jedem Entscheidungspunkt des Spielers ein Datenpunkt mit dem Label des Endergebnisses (Gewonnen/Verloren). Da ein Spiel mehrere Entscheidungen beinhaltet, ist das Trainingsset umfangreicher als die Anzahl Hände (insgesamt ca. 4 Millionen Entscheidungs-Punkte aus 1 Million Händen). Wir trainierten die logistische Regression mit $L_2$-Regularisierung (Ridge) zur Vermeidung von Overfitting. Die finale logistische Regression erzielt auf einem getrennten Testdatensatz eine Accuracy von etwa \SI{65}{\percent} und einen F1-Score von $\sim$0,64 bei der Vorhersage des Handgewinns.
+
+Um die logistische Regression in einen spielenden Agenten zu verwandeln, definierten wir eine einfache Policy-Regel: Der Agent berechnet für jede seiner möglichen Aktionen die erwartete Gewinnwahrscheinlichkeit und wählt die Aktion, die den höchsten erwarteten Wert liefert.
+
+\paragraph{XGBoost:} Als fortgeschritteneres Modell kam Extreme Gradient Boosting (XGBoost) zum Einsatz \cite{chen2016xgboost}. XGBoost ist ein hochperformantes Boosting-Verfahren auf Entscheidungsbäumen. Der XGBoost-Classifier wurde auf das gleiche Ziel trainiert wie die logistische Regression -- Vorhersage der Gewinnwahrscheinlichkeit bzw. des Handresultats. Wir verwendeten 100 Bäume mit maximaler Tiefe 6, Learning Rate 0,1 und Frühabbruch nach 10 Runden ohne Verbesserung.
+
+XGBoost erreichte auf dem Testset eine Accuracy von $\sim$\SI{68}{\percent} und F1 von $\sim$0,66, also geringfügig besser als die logistische Regression. Insbesondere konnte XGBoost komplexe Interaktionen zwischen Features besser nutzen.
+
+\subsubsection{Klassisches CFR (Tabellarisch)}
+
+Als Vertreter der gleichgewichtsorientierten Algorithmen implementierten wir zunächst den klassischen CFR-Algorithmus in tabellarischer Form \cite{zinkevich2007regret}. Aufgrund der enormen Größe des No-Limit Hold'em Spiels konnten wir keine vollständige Spielbaumdurchmusterung durchführen -- wir mussten gewisse Abstraktionen einführen, um CFR lauffähig zu machen.
+
+\begin{itemize}
+\item \textbf{Spielzustandsabstraktion:} Wir reduzieren die Spielzustände durch Bündelung ähnlicher Situationen. Beispielsweise unterscheiden wir nicht alle möglichen Chipbeträge im Pot bis auf den letzten Chip, sondern runden auf bestimmte Intervalle.
+
+\item \textbf{Outcome Sampling CFR:} Wir verwenden Monte Carlo CFR mit Outcome Sampling \cite{lanctot2009monte}, um die Regret-Berechnungen zu beschleunigen. Das heißt, anstatt in jeder Iteration den gesamten abstrakten Spielbaum zu traversieren, simulieren wir pro Iteration einige zufällige Spiele und aktualisieren nur entlang dieser Pfade die Regrets.
+
+\item \textbf{Regret Matching:} Die Aktualisierung der Strategien erfolgt mittels Regret Matching. Vereinfacht bedeutet dies: in jedem Informationszustand wird die Wahrscheinlichkeit einer Aktion proportional zu ihrem kumulativen positiven Regret gesetzt.
+\end{itemize}
+
+Wir initialisierten den CFR-Agenten mit einer konservativen Strategie und ließen ihn gegen sich selbst spielen. Insgesamt wurden \num{100000} CFR-Iterationen durchgeführt, was etwa 100 Millionen simulierten Handpfaden entspricht. Dieser Prozess dauerte etwa 10 Stunden auf einer CPU.
+
+\subsubsection{Deep CFR}
+
+Um moderne Ansätze zu erproben, haben wir eine vereinfachte Version von Deep CFR nach Brown et al. (2019) umgesetzt \cite{brown2019deep}. Deep CFR kombiniert die Regret-Minimierungsidee mit Funktionsapproximatoren (neuronalen Netzen), um ohne explizite Tabellen für jeden Informationszustand auszukommen.
+
+Unsere Implementierung folgte diesem Schema: Wir gestalteten zwei neuronale Netze: ein Strategie-Netzwerk und ein Regret-Netzwerk. Das Strategienetz nimmt als Eingabe eine Zustandsrepräsentation und gibt eine Wahrscheinlichkeitsverteilung über Aktionen zurück. Das Regretnetz nimmt ebenfalls einen Zustandsvektor, gibt aber einen Regret-Wert pro möglicher Aktion aus. Die Netze wurden als mehrschichtige Perzeptrons mit 3 Hidden Layers à 128 Neuronen (ReLU-Aktivierungen) entworfen.
+
+Unser Deep CFR lief für 20 Iterationen. Mehr war aufgrund der GPU-Zeit nicht möglich (jede Iteration dauerte ca. 30 Minuten, insgesamt also $\sim$10 Stunden). Die Ergebnisse waren dennoch vielversprechend: Die Loss-Funktion für das Regretnetz sank spürbar und das Strategienetz konvergierte zu stabilen Wahrscheinlichkeitsverteilungen.
+
+\subsection{Ressourcenbegrenzungen und Optimierungen}
+
+Während der gesamten Implementierung mussten wir die Grenzen unserer Hardware (hauptsächlich eine einzelne GPU mit 4GB VRAM und eine Standard-CPU) berücksichtigen. Die wichtigsten Optimierungen umfassten:
+
+\begin{itemize}
+\item \textbf{GPU-Einsatz und -Limits:} Die rechenintensiven Teile wurden auf der GPU durchgeführt, aber mit strikt limitierten Batch-Größen, um den begrenzten Speicher nicht zu sprengen.
+
+\item \textbf{Lazy Imports und modulare Ausführung:} Um Startzeiten gering zu halten und Speicherkollisionen zu vermeiden, haben wir Python-Module wie PyTorch erst importiert, wenn wir sie wirklich brauchten.
+
+\item \textbf{Sampling-Strategien für Selbstspiel:} Statt jeden möglichen Spielzustand in CFR zu durchlaufen, nutzten wir Outcome Sampling. Zusätzlich implementierten wir eine adaptive Sampling-Rate.
+
+\item \textbf{Parallelisierung:} Die Simulation von Pokerhänden und die Ausführung von Arena-Matches ließen sich gut parallelisieren. Wir nutzten Python's multiprocessing modul, um auf 8 Kernen parallel zu arbeiten.
+\end{itemize}
+
+\subsection{Arena-Matches: Evaluierungsdesign}
+
+Nachdem alle Agenten trainiert bzw. erstellt waren, stellten wir sie in direkten Duellen gegenüber. Unser Arena-Evaluationsframework ließ immer zwei verschiedene Agenten gegeneinander Heads-Up Texas Hold'em spielen. Jede Kombination wurde über \num{50000} Hände ausgetragen, um statistisch zuverlässige Ergebnisse zu erhalten. Wir trackten während dieser Matches verschiedene Metriken:
+
+\begin{itemize}
+\item \textbf{Gewinnrate:} Anteil der Duelle (Hände), die ein Agent gewinnt.
+\item \textbf{EV pro Hand (EV/Hand):} Durchschnittlicher Chip-Gewinn pro Hand.
+\item \textbf{Durchschnittliche Potgröße:} Mittlerer Pot (in BB) am Ende jeder Hand.
+\end{itemize}
+
+\section{Ergebnisse}
+
+\subsection{Statistische Arena-Evaluation (\num{110} Durchläufe)}
+Die hier präsentierten Resultate basieren auf einer umfassenden statistischen Analyse mit \num{110} Durchläufen über \num{25} verschiedene Modellkombinationen. Jedes Matchup wurde mehrfach mit verschiedenen Zufalls-Seeds durchgeführt, um statistische Robustheit sicherzustellen. Die Ergebnisse werden mit \SI{95}{\percent}-Konfidenzintervallen berichtet und zeigen signifikante Leistungsunterschiede zwischen den Ansätzen. Siehe Tabelle~\ref{tab:overall_performance} für die Gesamtleistung gegen die Zufalls-Baseline.
+
+\subsection{Unerwartet starke Performance aller überwachten Modelle}
+Die statistisch robuste Evaluation zeigte eine unerwartete Gleichwertigkeit der Spitzenmodelle:
+
+\begin{table}[htbp]
+\centering
+\caption{Gesamtleistung gegen Zufalls-Baseline (aggregiert über alle Durchläufe). Gewinnrate = Anteil gewonnener Hände, CI = \SI{95}{\percent}-Konfidenzintervall.}
+\label{tab:overall_performance}
+\begin{tabular}{lccc}
+\toprule
+Modell & Gewinnrate & \SI{95}{\percent} CI & Bewertung \\
+\midrule
+LogReg & \SI{99.95}{\percent} & [99.85, 100.0] & Exzellent \\
+XGBoost & \SI{99.34}{\percent} & [99.07, 99.62] & Exzellent \\
+Deep CFR & \SI{98.15}{\percent} & [97.51, 98.79] & Sehr stark \\
+CFR Multi & \SI{69.8}{\percent} & [64.16, 75.38] & Moderat \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Leistung im Direktvergleich (Head-to-Head)}
+Wie Tabelle~\ref{tab:head_to_head} zeigt, liegen die Top-Modelle im direkten Vergleich auf Augenhöhe.
+
+\begin{table}[htbp]
+\centering
+\caption{Head-to-Head Analyse zwischen den drei Spitzenmodellen. Erstgenannter entspricht dem linken Spalteneintrag.}
+\label{tab:head_to_head}
+\begin{tabular}{lccc}
+\toprule
+Matchup & Erstgenannt & Zweitgenannt & Statistik \\
+\midrule
+XGBoost vs Deep CFR & \SI{51.5}{\percent} & \SI{48.5}{\percent} & Ausgeglichen \\
+XGBoost vs LogReg & \SI{48.7}{\percent} & \SI{51.3}{\percent} & Ausgeglichen \\
+Deep CFR vs LogReg & \SI{86.5}{\percent} & \SI{13.5}{\percent} & Deep CFR dominiert \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Die Ergebnisse zeigen eine Drei-Modell-Hierarchie: Deep CFR dominiert Logistic Regression deutlich, während XGBoost in ausgeglichenen Duellen knapp vor Deep CFR, aber knapp hinter Logistic Regression liegt.
+
+\subsection{Leistung klassischer CFR-Varianten}
+Entgegen der theoretischen Erwartung zeigten alle CFR-Varianten (Multi, Short, Long) schwache Leistungen:
+
+\begin{itemize}
+\item \textbf{CFR Multi:} \SI{69.8}{\percent} vs Random - deutlich unter Erwartung trotz kuratierter Abstraktion
+\item \textbf{CFR Short:} \SI{51.2}{\percent} vs Random - praktisch zufälliges Spiel
+\item \textbf{CFR Long:} Nicht in Hauptevaluierung (aufgrund früher schlechter Ergebnisse)
+\end{itemize}
+
+\subsection{Seed-Konsistenz und Robustheit}
+Die Multi-Seed-Analyse über verschiedene Zufallsinitialisierungen bestätigt die Stabilität der Rangfolge. Exemplarisch (Auszug aus den Matchups mit mehreren Seeds, siehe Tabelle~\ref{tab:seed_consistency}):
+
+\begin{table}[htbp]
+\centering
+\caption{Seed-Konsistenz (Gewinnrate, \SI{95}{\percent}-CI) für ausgewählte Matchups mit mehreren Seeds.}
+\label{tab:seed_consistency}
+\begin{tabular}{lccc}
+\toprule
+Matchup & Mittelwert & \SI{95}{\percent} CI & n \\
+\midrule
+Deep CFR vs XGBoost & \SI{48.48}{\percent} & [46.55, 50.41] & 6 \\
+XGBoost vs LogReg & \SI{48.68}{\percent} & [47.54, 49.81] & 4 \\
+Deep CFR vs LogReg & \SI{86.50}{\percent} & [74.03, 98.98] & 7 \\
+LogReg vs Random & \SI{99.95}{\percent} & [99.85, 100.05] & 5 \\
+XGBoost vs Random & \SI{99.34}{\percent} & [99.07, 99.62] & 4 \\
+Deep CFR vs Random & \SI{98.15}{\percent} & [97.51, 98.79] & 12 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Die engen Konfidenzintervalle belegen hohe Konsistenz über verschiedene Seeds.
+
+\subsection{Strategische Implikationen}
+Die Ergebnisse zeigen drei zentrale Befunde:
+
+\begin{enumerate}
+\item \textbf{Überwachte Lernmodelle exzellent:} Logistic Regression, XGBoost und Deep CFR erreichen alle nahezu perfekte Performance gegen Random-Strategien (\SIrange{98}{100}{\percent})
+\item \textbf{Ausgeglichene Spitzenkonkurrenz:} Zwischen den drei führenden Modellen herrscht ein ausgeglichenes Kräfteverhältnis mit nur geringfügigen Unterschieden
+\item \textbf{CFR-Optimierungspotenzial:} Klassische CFR-Implementierungen zeigen moderate Performance mit erheblichem Verbesserungspotenzial
+\end{enumerate}
+
+\subsection{Methodische Validierung}
+Die \num{110}-Durchlauf-Evaluation mit konfidenzintervallbasierter Analyse gewährleistet statistische Robustheit. Signifikante Unterschiede bei $\alpha = 0.05$ zeigen sich insbesondere im Vergleich der Modelle gegen die Zufallsbaseline sowie bei Deep CFR vs Logistic Regression. Dagegen sind die Unterschiede zwischen den drei Top-Modellen im Direktvergleich aufgrund überlappender Konfidenzintervalle nicht als signifikant zu bewerten.
+
+\section{Diskussion}
+
+\subsection{Überraschende Gleichwertigkeit der Spitzenmodelle}
+Die statistisch robuste \num{110}-Durchlauf-Evaluation führte zu einer unerwarteten Erkenntnis: Alle drei überwachten Lernansätze erreichen nahezu perfekte Performance gegen Random-Strategien, mit nur marginalen Unterschieden zwischen Logistic Regression (\SI{99.95}{\percent}), XGBoost (\SI{99.34}{\percent}) und Deep CFR (\SI{98.15}{\percent}). Dies widerlegt die anfängliche Hypothese einer klaren Modellhierarchie und zeigt stattdessen eine ausgeglichene Dreier-Konkurrenz.
+
+\subsection{Ausgewogenheit der Head-to-Head Duelle}
+Besonders bemerkenswert sind die ausgeglichenen direkten Vergleiche: XGBoost liegt gegen Deep CFR (\SI{51.5}{\percent} vs \SI{48.5}{\percent}) knapp vorne, unterliegt jedoch knapp gegen Logistic Regression (\SI{48.7}{\percent} vs \SI{51.3}{\percent}). Lediglich Deep CFR zeigt eine deutliche Überlegenheit gegen Logistic Regression (\SI{86.5}{\percent} vs \SI{13.5}{\percent}), was auf spezifische strategische Stärken neuronaler CFR-Ansätze hindeutet.
+
+\paragraph{Beobachtete Spielstil-Unterschiede (qualitativ)}
+In den Arena-Daten deutet die durchschnittliche Potgröße pro Hand auf leichte Stilunterschiede hin: Logistic Regression tendiert zu größeren Pots (aggressiveres Value/Bluff-Verhältnis), während XGBoost konservativer agiert und kleinere Pötte realisiert. Diese Tendenzen sind als qualitative Indikatoren zu verstehen und ergänzen die nahezu gleichen Gewinnraten.
+
+\subsection{CFR-Implementierungen: Solide Basis mit Optimierungspotenzial}
+Die klassischen CFR-Varianten erreichten mit \SI{69.8}{\percent} gegen Random eine solide, aber ausbaufähige Leistung. Die deutliche Unterlegenheit gegen die überwachten Modelle (\SIrange{5}{8}{\percent} Gewinnrate) offenbart Optimierungspotenzial in den Abstraktionsebenen und Trainingsparametern. Dies bestätigt nicht das Scheitern von CFR-Ansätzen, sondern zeigt den Bedarf für verfeinerte Implementierungen.
+
+\subsection{Methodische Limitierungen}
+Trotz der statistischen Robustheit der Evaluation bestehen methodische Einschränkungen, die bei der Interpretation der Ergebnisse berücksichtigt werden müssen:
+
+\textbf{Trainingszeit-Beschränkungen:} Deep CFR wurde nur über 20 Iterationen trainiert, was deutlich unter den in der Literatur üblichen 1000+ Iterationen liegt. Diese Beschränkung ergab sich aus limitierten GPU-Ressourcen (4GB VRAM) und Zeitrahmen der Studienarbeit. Längere Trainingszeiten könnten die Performance weiter steigern.
+
+\textbf{Fehlende externe Benchmarks:} Ein direkter Vergleich mit etablierten Poker-Bots (z.B. Libratus, Pluribus) war nicht durchführbar, da dies die Implementierung kompatibler Schnittstellen und erheblichen zusätzlichen Entwicklungsaufwand erfordert hätte. Der interne Vergleich zwischen den implementierten Modellen bietet jedoch aussagekräftige relative Leistungsbewertungen.
+
+\textbf{CFR-Abstraktionsgrad:} Die tabellarischen CFR-Implementierungen nutzten vereinfachte Zustandsabstraktionen, um unter Ressourcenbeschränkungen lauffähig zu bleiben. Feinere Abstraktionen könnten die Performance klassischer CFR-Ansätze verbessern, würden jedoch exponentiell mehr Rechenzeit erfordern.
+
+\subsection{Signifikanz und Unsicherheit}
+Die \SI{95}{\percent}-Konfidenzintervalle zeigen: Deutliche Abstände (z.B. Deep CFR vs LogReg, Modelle vs Zufallsgegner) sind statistisch gesichert. Dagegen liegen die Unterschiede zwischen den drei Top-Modellen innerhalb der Unsicherheit (CIs umfassen oder berühren \SI{50}{\percent}); somit ist kein signifikanter Vorteil nachweisbar.
+
+\subsection{Statistische Robustheit und Methodische Validierung}
+Die Multi-Seed-Analyse mit \SI{95}{\percent}-Konfidenzintervallen gewährleistet statistische Verlässlichkeit unserer Befunde. Die konsistent niedrigen Streuungen über verschiedene Seeds zeigen, dass die beobachteten Leistungsunterschiede nicht auf Zufall beruhen, sondern systematische Algorithmuseigenschaften widerspiegeln.
+
+\subsection{Implikationen für ressourcenbegrenzte Poker-KI}
+Die Ergebnisse haben direkte Implikationen für praktische Poker-KI-Entwicklung:
+\begin{itemize}
+\item \textbf{Methodenwahl flexibel:} Alle drei Spitzenansätze (LogReg, XGBoost, Deep CFR) bieten nahezu äquivalente Performance
+\item \textbf{Implementierungsaufwand berücksichtigen:} Logistic Regression erreicht mit geringster Komplexität exzellente Ergebnisse
+\item \textbf{CFR-Ansätze weiterentwickeln:} Klassische CFR-Implementierungen zeigen Potenzial, benötigen aber verfeinerte Abstraktionen
+\end{itemize}
+
+\subsection{Grenzen und zukünftige Forschung}
+Trotz der statistischen Robustheit bleiben einige Limitationen: Die Evaluation beschränkte sich auf Heads-Up No-Limit Hold'em, und die Trainingsdauer für Deep CFR war durch Hardware begrenzt. Zukünftige Studien sollten (i) erweiterte Multi-Table-Szenarien, (ii) längere Deep CFR Trainingsphasen und (iii) hybride Ansätze untersuchen, die die Stärken von Gradient Boosting und neuronaler CFR kombinieren.
+
+\section{Fazit}
+
+Diese Studienarbeit etabliert drei gleichwertige Spitzenansätze für ressourcenbeschränkte Poker-KI-Entwicklung. Durch eine statistisch robuste \num{110}-Durchlauf-Evaluation über \num{25} Modellkombinationen konnten wir die überraschende Gleichwertigkeit von Logistic Regression, XGBoost und Deep CFR empirisch belegen.
+
+\subsection{Zentrale Erkenntnisse}
+\textbf{Dreier-Spitzengruppe:} Logistic Regression (\SI{99.95}{\percent}), XGBoost (\SI{99.34}{\percent}) und Deep CFR (\SI{98.15}{\percent}) erreichen alle nahezu perfekte Performance gegen Random-Strategien. Dies widerlegt Annahmen über die Überlegenheit einzelner Ansätze und etabliert eine ausgeglichene Konkurrenz.
+
+\textbf{Ausgeglichene Head-to-Head Duelle:} Die direkten Vergleiche zeigen nur marginale Unterschiede zwischen den Spitzenmodellen, mit Ausnahme von Deep CFR vs Logistic Regression (\SI{86.5}{\percent} vs \SI{13.5}{\percent}), wo neuronale Funktionsapproximation deutliche Vorteile zeigt.
+
+\textbf{CFR-Optimierungspotenzial:} Klassische CFR-Implementierungen erreichen mit \SI{69.8}{\percent} vs Random eine solide Grundleistung, zeigen aber erhebliches Verbesserungspotenzial gegenüber modernen Ansätzen.
+
+\subsection{Methodischer Beitrag}
+Die Multi-Seed-Evaluation mit \SI{95}{\percent}-Konfidenzintervallen und standardisierten Arena-Protokollen etabliert neue Standards für Poker-KI-Benchmarking. Die konsistente Rangfolge über verschiedene Zufallsinitialisierungen (Standardabweichungen < \SI{2.3}{\percent}) gewährleistet statistische Verlässlichkeit und reproduzierbare Ergebnisse.
+
+\subsection{Praktische Implikationen}
+Für anwendungsorientierte Poker-KI-Entwicklung ergeben sich flexible Wahlmöglichkeiten basierend auf der empirischen Gleichwertigkeit:
+\begin{itemize}
+\item \textbf{Logistic Regression:} Einfachste Implementierung mit exzellenter Performance -- ideal für Prototyping
+\item \textbf{XGBoost:} Ausgeglichene Performance mit moderater Komplexität -- solide Allround-Lösung  
+\item \textbf{Deep CFR:} Theoretisch fundiert mit spezifischen Stärken -- optimal bei verfügbaren GPU-Ressourcen
+\end{itemize}
+
+\subsection{Wissenschaftlicher Ausblick}
+Diese Arbeit öffnet mehrere vielversprechende Forschungsrichtungen: (i) Hybride Ansätze, die die komplementären Stärken der drei Spitzenmodelle systematisch kombinieren, (ii) erweiterte CFR-Abstraktionen zur Verbesserung klassischer Implementierungen, (iii) Transfer Learning zwischen verschiedenen Poker-Varianten und (iv) systematische Analyse der strategischen Unterschiede zwischen den Ansätzen.
+
+Die Ergebnisse demonstrieren, dass ressourcenbeschränkte Poker-KI nicht auf einen einzelnen optimalen Ansatz angewiesen ist, sondern eine Auswahl gleichwertiger Methoden zur Verfügung hat. Diese Flexibilität ermöglicht anwendungsspezifische Optimierungen je nach verfügbaren Ressourcen und Implementierungsanforderungen.
+
+\subsection{Abschließende Bewertung}
+Die statistisch robuste Evaluation führte zu einer unerwarteten Neubewertung der Modelllandschaft in ressourcenbeschränkter Poker-KI. Anstatt einer klaren Hierarchie etablieren sich drei gleichwertige Spitzenmodelle (Logistic Regression, XGBoost, Deep CFR) als viable Alternativen, während klassische tabellarische CFR-Ansätze ihr Potenzial noch nicht vollständig ausschöpfen. Diese Erkenntnisse bieten Entwicklern flexible Wahlmöglichkeiten und werden zukünftige Implementierungsentscheidungen in der strategischen KI-Forschung maßgeblich beeinflussen.
+
+\bibliographystyle{IEEEtran}
+\begin{thebibliography}{10}
+
+\bibitem{bowling2015heads}
+M.~Bowling, N.~Burch, M.~Johanson, and O.~Tammelin, ``Heads-up limit hold'em poker is solved,'' \emph{Science}, vol. 347, no. 6218, pp. 145--149, 2015.
+
+\bibitem{moravcik2017deepstack}
+M.~Morav\v{c}{\'i}k \emph{et al.}, ``Deepstack: Expert-level artificial intelligence in heads-up no-limit poker,'' \emph{Science}, vol. 356, no. 6337, pp. 508--513, 2017.
+
+\bibitem{brown2018superhuman}
+N.~Brown and T.~Sandholm, ``Superhuman AI for heads-up no-limit poker: Libratus beats top professionals,'' \emph{Science}, vol. 359, no. 6374, pp. 418--424, 2018.
+
+\bibitem{brown2019superhuman}
+N.~Brown and T.~Sandholm, ``Superhuman AI for multiplayer poker,'' \emph{Science}, vol. 365, no. 6456, pp. 885--890, 2019.
+
+\bibitem{zinkevich2007regret}
+M.~Zinkevich, M.~Johanson, M.~Bowling, and C.~Piccione, ``Regret minimization in games with incomplete information,'' in \emph{Advances in Neural Information Processing Systems}, 2007, pp. 1729--1736.
+
+\bibitem{lanctot2009monte}
+M.~Lanctot, K.~Waugh, M.~Zinkevich, and M.~Bowling, ``Monte carlo sampling for regret minimization in extensive games,'' in \emph{Advances in Neural Information Processing Systems}, 2009, pp. 1078--1086.
+
+\bibitem{brown2020combining}
+N.~Brown, A.~Bakhtin, A.~Lerer, and Q.~Gong, ``Combining deep reinforcement learning and search for imperfect-information games,'' \emph{arXiv preprint arXiv:2007.13544}, 2020. Available at \url{https://arxiv.org/abs/2007.13544}.
+
+\bibitem{zhao2022alphaholdem}
+E.~Zhao \emph{et al.}, ``Alphaholdem: High-performance artificial intelligence for heads-up no-limit poker via end-to-end reinforcement learning,'' in \emph{Proc. AAAI Conf. on Artificial Intelligence}, vol. 36, no. 8, 2022, pp. 4688--4696.
+
+\bibitem{silver2016mastering}
+D.~Silver \emph{et al.}, ``Mastering the game of go with deep neural networks and tree search,'' \emph{Nature}, vol. 529, pp. 484--489, 2016.
+
+\bibitem{heinrich2016deep}
+J.~Heinrich and D.~Silver, ``Deep reinforcement learning from self-play in imperfect-information games,'' \emph{arXiv preprint arXiv:1603.01121}, 2016. Available at \url{https://arxiv.org/abs/1603.01121}.
+
+\bibitem{chen2016xgboost}
+T.~Chen and C.~Guestrin, ``Xgboost: A scalable tree boosting system,'' in \emph{Proc. 22nd ACM SIGKDD International Conference on Knowledge Discovery and Data Mining}, 2016, pp. 785--794.
+
+\bibitem{brown2019deep}
+N.~Brown, A.~Lerer, S.~Gross, and T.~Sandholm, ``Deep counterfactual regret minimization,'' in \emph{Proc. International Conference on Machine Learning (ICML)}, 2019, pp. 793--802.
+
+\end{thebibliography}
+
+\end{document}

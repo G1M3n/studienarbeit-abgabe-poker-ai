@@ -1,0 +1,29 @@
+# Datenpfade für die Poker-ML-Pipeline
+paths:
+  data:
+    raw: "data/raw"
+    processed: "data/processed"
+    features: "data/features"
+  experiments:
+    logs: "experiments/logs"
+    metrics: "experiments/metrics"
+    models: "experiments/models"
+
+# Dateinamen
+files:
+  raw_data: "poker_training_data.csv"
+  cleaned_data: "poker_training_data_cleaned.csv"
+  feature_data: "poker_training_data_features.csv"
+
+# Datenverarbeitung
+preprocessing:
+  remove_invalid_actions: true
+  fill_missing_values: true
+  sort_chronologically: true
+
+# Feature Engineering
+features:
+  encode_cards: true
+  encode_positions: true
+  create_action_features: true
+  compute_hand_strength: true

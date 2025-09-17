@@ -1,0 +1,14 @@
+{
+  "timestamp": "20250917_112440",
+  "seed": 456,
+  "hands": 300,
+  "players": 2,
+  "p1": "model:cfr",
+  "p2": "random",
+  "run_group": null,
+  "winrate_p1": 0.7833333333333333,
+  "winrate_p2": 0.21666666666666667,
+  "avg_chip_delta_p1": 48.166666666666664,
+  "avg_chip_delta_p2": -48.166666666666664,
+  "avg_pot_per_hand": 40.0
+}

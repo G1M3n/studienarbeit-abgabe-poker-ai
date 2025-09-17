@@ -1,0 +1,87 @@
+# Gemeinsame Modellparameter
+common:
+  random_state: 42
+  test_size: 0.2
+  n_jobs: -1
+  use_session_features: true  # Aktiviere Session-Features wieder
+  target_num_games: 50000     # Produktionslauf: mehr simulierte Spiele für Training
+
+# XGBoost-spezifische Parameter
+xgboost:
+  enabled: true  # aktiviert das Training dieses Modells
+  objective: "multi:softprob"  # Wird automatisch basierend auf Klassenzahl gesetzt
+  eval_metric: "mlogloss"
+  max_depth: 8
+  learning_rate: 0.05
+  n_estimators: 600
+  subsample: 0.9
+  colsample_bytree: 0.9
+  reg_lambda: 1.0
+  reg_alpha: 0.0
+  tree_method: hist
+  verbosity: 1
+
+# Logistische Regression
+logistic_regression:
+  enabled: true  # aktiviert das Training dieses Modells
+  max_iter: 2000
+  solver: "lbfgs"
+  C: 1.0
+  class_weight: "balanced"
+
+# Traditionelle CFR Parameter
+cfr:
+  enabled: false  # aktiviert das Training dieses Modells
+  num_iterations: 50              # Kurzer Schnelllauf (z.B. Smoke-Test)
+  long_iterations: 50000          # Langer Lauf im diagnostic_mode (Abdeckung)
+  checkpoint_interval: 5000       # Intervall für Strategie-Checkpoints
+  max_recursion_depth: 50         # Begrenze die Rekursionstiefe (kann für lange Läufe erhöht werden)
+  exploration: 0.6                # Start-Exploration (ε-Mischung)
+  exploration_decay: null         # Optionaler linearer Decay pro Iteration
+  min_exploration: 0.05           # Untere Schranke für Exploration
+  diagnostic_mode: true           # Deaktiviert Pruning / Budget für maximale Abdeckung
+  enable_rm_plus: true            # Aktiviere Regret Matching Plus (RM+)
+  enable_pruning: false           # Pruning aus im Diagnostic Mode
+  use_node_budget: false          # Node-Budget deaktiviert für Abdeckung
+  max_nodes_per_iteration: null   # Optionales Budget (nur wenn use_node_budget=true)
+  max_actions_per_node: 4         # Limit pro Knoten (None = alle)
+  enable_regret_discount: false   # Discounting aus im Diagnostic Mode
+  enable_small_regret_boost: false
+  adapt_node_budget: false        # Adaptive Mechanismen im Diagnostic Mode aus
+  adapt_pruning: false
+  save_diagnostics: true          # JSON-Dumps schreiben
+  # Neue Datenaufbereitungs-Parameter
+  max_training_rows: null         # Null / None = kein Zeilen-Sampling mehr
+  max_games: null                 # Optionales Limit auf Anzahl Spiele (None = alle)
+  generate_multi_round_states: true  # Pro Spiel mehrere Round-States (preflop/flop/turn/river)
+  max_round_states_per_game: 4    # Sicherheitsbegrenzung
+  # Augmentations- & Reparaturparameter
+  allow_duplicate_repair: true    # Repariere Duplikate / identische Paare statt Verwerfen
+  min_target_states: 1000         # Versuche mindestens so viele States (inkl. synthetischer) zu erreichen
+  max_synthetic_runouts_per_preflop: 5  # Pro Preflop-State maximale künstliche Runouts
+
+# Deep CFR Parameter
+deep_cfr:
+  enabled: false  # Deep CFR Training aktivieren
+  num_iterations: 200            # Iterationen für Wrapper (TrainerConfig.iterations)
+  traversals_per_iter: 32        # Samples pro Iteration
+  advantage_batch_size: 128
+  strategy_batch_size: 128
+  advantage_updates_per_iter: 3
+  strategy_updates_per_iter: 2
+  min_buffer_warmup: 300         # früherer Start möglich
+  reservoir_sampling: true
+  gradient_clip_norm: 5.0
+  exploration_epsilon: 0.05
+  exploration_decay: null        # z.B. 0.00001 für linearen Decay
+  min_exploration: 0.01
+  checkpoint_interval: 500
+  save_checkpoints: true
+  save_json_metrics: true
+  network_params:
+    hidden_layers: [256, 128, 64]
+    activation: relu
+    learning_rate: 0.001
+    dropout: 0.2
+    l2_reg: 0.0
+    optimizer: adam

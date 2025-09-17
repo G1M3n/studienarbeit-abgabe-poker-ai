@@ -1,0 +1,52 @@
+# OS
+.DS_Store
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pkl
+*.pickle
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Logs & artifacts
+logs/
+*.log
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/
+
+# Data (keep config-controlled data only)
+/data/raw/
+/data/processed/
+/data/simulated/
+/data/features/
+
+# LaTeX aux
+*.aux
+*.bbl
+*.blg
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+
+# Misc
+*.tmp
+*.cache/

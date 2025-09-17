@@ -1,0 +1,74 @@
+# Logging-Konfiguration für die Poker ML Pipeline
+version: 1
+disable_existing_loggers: false
+
+# Log-Level-Einstellungen - können geändert werden, um verschiedene Detailstufen zu protokollieren
+# ========================================================================================
+# Verfügbare Stufen:
+# - DEBUG: Detaillierte Informationen für Debugging und Entwicklung
+#          (Datenzustände, Zwischenwerte, Funktionsaufrufe, etc.)
+# - INFO: Allgemeine Informationen zum Programmablauf
+#         (Dateioperationen, Trainingsfortschritt, Ergebnisse, etc.)
+# - WARNING: Hinweise auf potenzielle Probleme, die nicht kritisch sind
+#           (ungewöhnliche aber nicht fehlerhafte Zustände, Fallbacks, etc.)
+# - ERROR: Fehler, die eine Teilfunktion beeinträchtigen
+#         (ungültige Eingabedaten, fehlgeschlagene Berechnungen, etc.)
+# - CRITICAL/FATAL: Schwerwiegende Fehler, die zum Programmabbruch führen können
+#                  (fehlende Kernfunktionalität, fatale Zustände, etc.)
+# ========================================================================================
+log_levels:
+  console: INFO   # Was in der Konsole angezeigt wird
+  file: DEBUG     # Was in die Haupt-Log-Datei geschrieben wird
+  metrics: INFO   # Was in die Metrik-Log-Datei geschrieben wird
+  error_file: ERROR  # Nur Fehler und kritische Ereignisse werden in die Error-Log-Datei geschrieben
+
+formatters:
+  standard:
+    format: '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+  minimal:
+    format: '%(message)s'
+  detailed:
+    format: '%(asctime)s - %(name)s - %(levelname)s - %(module)s:%(lineno)d - %(message)s'
+
+handlers:
+  console:
+    class: logging.StreamHandler
+    level: INFO  # wird durch log_levels.console überschrieben
+    formatter: minimal
+    stream: ext://sys.stdout
+
+  file:
+    class: logging.FileHandler
+    level: DEBUG  # wird durch log_levels.file überschrieben
+    formatter: standard
+    filename: 'experiments/logs/debug.log'
+    mode: 'a'
+
+  metrics:
+    class: logging.FileHandler
+    level: INFO  # wird durch log_levels.metrics überschrieben
+    formatter: standard
+    filename: 'experiments/metrics/metrics.log'
+    mode: 'a'
+    
+  error_file:
+    class: logging.FileHandler
+    level: ERROR
+    formatter: detailed
+    filename: 'experiments/logs/errors.log'
+    mode: 'a'
+
+loggers:
+  poker_ml:
+    level: DEBUG
+    handlers: [console, file, error_file]
+    propagate: no
+
+  metrics:
+    level: INFO
+    handlers: [metrics]
+    propagate: no
+
+root:
+  level: INFO
+  handlers: [console, error_file]

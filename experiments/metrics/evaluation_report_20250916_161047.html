@@ -1,0 +1,83 @@
+<html><body>
+<h1>Model Evaluation Report</h1>
+<p>Generated: 2025-09-16 16:11:28.330668</p>
+<h2>Details</h2>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>accuracy</th>
+      <th>precision</th>
+      <th>recall</th>
+      <th>f1_score</th>
+      <th>num_unique_classes</th>
+      <th>feature_count</th>
+      <th>test_samples</th>
+      <th>majority_class</th>
+      <th>majority_class_ratio</th>
+      <th>unique_predictions</th>
+      <th>exploitability</th>
+      <th>strategy_entropy</th>
+      <th>prediction_accuracy</th>
+      <th>strategy_consistency</th>
+      <th>action_distribution_kl</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>Logistic Regression</th>
+      <td>0.951293</td>
+      <td>0.950895</td>
+      <td>0.951293</td>
+      <td>0.950983</td>
+      <td>3.0</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <th>XGBoost</th>
+      <td>0.974556</td>
+      <td>0.975327</td>
+      <td>0.974556</td>
+      <td>0.974115</td>
+      <td>3</td>
+      <td>182</td>
+      <td>9629</td>
+      <td>fold</td>
+      <td>0.694672</td>
+      <td>3</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+    </tr>
+    <tr>
+      <th>Deep CFR</th>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>NaN</td>
+      <td>0.42013</td>
+      <td>0.0</td>
+      <td>0.75</td>
+      <td>0.8</td>
+      <td>0.2</td>
+    </tr>
+  </tbody>
+</table>
+</body></html>

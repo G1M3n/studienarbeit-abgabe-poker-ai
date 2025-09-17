@@ -1,0 +1,56 @@
+{
+  "accuracy": 0.5275,
+  "correct_predictions": 422,
+  "total_predictions": 800,
+  "actions_actual": {
+    "fold": 557,
+    "raise": 42,
+    "check": 171,
+    "call": 30
+  },
+  "actions_predicted": {
+    "fold": 573,
+    "call": 8,
+    "raise": 85,
+    "check": 134
+  },
+  "confusion": {
+    "fold": {
+      "fold": 386,
+      "call": 5,
+      "raise": 71,
+      "check": 95
+    },
+    "raise": {
+      "fold": 32,
+      "check": 8,
+      "raise": 2
+    },
+    "check": {
+      "fold": 132,
+      "check": 31,
+      "raise": 8
+    },
+    "call": {
+      "fold": 23,
+      "raise": 4,
+      "call": 3
+    }
+  },
+  "heuristic_decision_share": 0.0,
+  "evaluated_games": 287,
+  "raw_hits": 0,
+  "abstract_hits": 423,
+  "no_strategy_hits": 0,
+  "prefix_hits": 295,
+  "round_only_hits": 82,
+  "strategy_coverage_exact": 0.52875,
+  "strategy_coverage_any": 1.0,
+  "prefix_fallback_decisions": 377,
+  "cfr_decisions": 423,
+  "heuristic_decisions": 0,
+  "majority_class": "fold",
+  "majority_class_accuracy": 0.69625,
+  "uniform_random_expected_accuracy": 0.25,
+  "compat_transform": false
+}

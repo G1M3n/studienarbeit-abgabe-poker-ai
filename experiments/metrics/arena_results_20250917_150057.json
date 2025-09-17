@@ -1,0 +1,14 @@
+{
+  "timestamp": "20250917_150057",
+  "seed": 42,
+  "hands": 300,
+  "players": 2,
+  "p1": "model:xgb",
+  "p2": "aggressive",
+  "run_group": "seed_analysis_42",
+  "winrate_p1": 0.93,
+  "winrate_p2": 0.07,
+  "avg_chip_delta_p1": 82.0,
+  "avg_chip_delta_p2": -82.0,
+  "avg_pot_per_hand": 21.833333333333332
+}

@@ -1,0 +1,36 @@
+{
+  "network_config": {
+    "hidden_layers": [
+      256,
+      128,
+      64
+    ],
+    "activation": "relu",
+    "dropout": 0.2,
+    "l2_reg": 0.0,
+    "advantage_loss": "mse",
+    "strategy_loss": "kl",
+    "learning_rate": 0.001,
+    "optimizer": "adam"
+  },
+  "trainer_config": {
+    "iterations": 50,
+    "traversals_per_iter": 32,
+    "advantage_batch_size": 128,
+    "strategy_batch_size": 128,
+    "advantage_buffer_capacity": 40000,
+    "strategy_buffer_capacity": 40000,
+    "reservoir_sampling": true,
+    "min_buffer_warmup": 300,
+    "advantage_updates_per_iter": 3,
+    "strategy_updates_per_iter": 2,
+    "gradient_clip_norm": 5.0,
+    "seed": 42,
+    "checkpoint_interval": 500,
+    "save_checkpoints": true,
+    "save_json_metrics": true,
+    "exploration_epsilon": 0.05,
+    "exploration_decay": null,
+    "min_exploration": 0.01
+  }
+}

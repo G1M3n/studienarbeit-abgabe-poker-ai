@@ -1,0 +1,12 @@
+pandas==2.2.2
+numpy==1.26.4
+scikit-learn==1.4.2
+xgboost
+matplotlib
+seaborn
+jupyter
+# TensorFlow: verwende Metal-GPU auf macOS/arm64, sonst Standard-TF
+tensorflow-macos==2.16.2; sys_platform == "darwin" and platform_machine == "arm64"
+tensorflow-metal==1.1.0; sys_platform == "darwin" and platform_machine == "arm64"
+tensorflow==2.16.2; sys_platform != "darwin" or platform_machine != "arm64"
+joblib

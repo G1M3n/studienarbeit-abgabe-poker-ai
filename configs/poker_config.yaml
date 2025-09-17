@@ -1,0 +1,65 @@
+# Poker-Spielkonfiguration
+# Diese Datei enthält alle Einstellungen für die Poker-Simulation
+
+# Basis-Spieleinstellungen (autorisierter Block nach Refaktor – der vorherige Duplikat wurde entfernt)
+game_settings:
+  player_count: 6              # Default Spieleranzahl (Fallback für Dataset-Generierung)
+  num_games: 1000              # Default Spielanzahl falls Dataset-spezifisch nicht gesetzt
+  small_blind: 50
+  big_blind: 100
+  start_chips: 2000
+  random_seed: 42
+  max_raises_per_round: 3
+
+# ------------------------------------------------------------
+# Spieler-Stil Vektoren θ (ersetzt starre 'strategy' Labels)
+# Jede Episode erhält pro Spieler Parameter, die Aktionen stochastisch beeinflussen.
+# distribution: uniform|normal|beta (clamp optional)
+## Beispiel:
+## player_styles:
+##   default:
+##     aggression: {distribution: normal, mu: 0.5, sigma: 0.15, clamp: [0.0, 1.0]}
+##     bluff: {distribution: beta, a: 2, b: 5}
+##     tightness: {distribution: uniform, low: 0.2, high: 0.8}
+player_styles:
+  # Parameter-Schema gemäß src/config_supervised.py (uniform|min/max, normal|mean/std, beta|alpha/beta)
+  parameters:
+    aggression: {distribution: normal, mean: 0.5, std: 0.15, clamp: [0.0, 1.0]}
+    bluff: {distribution: beta, alpha: 2, beta: 6}
+    tightness: {distribution: uniform, min: 0.3, max: 0.7}
+  sampling:
+    per_hand_jitter_sigma: 0.0
+
+# Feature Set Definitionen (leer lassen, wenn nicht genutzt; Vererbung via "inherit")
+feature_sets: {}
+
+# Datasets für überwachtes Training (leer = keine speziellen Datasets aktiv)
+supervised_training_datasets: []
+
+# Enforcement-Policy für mehrere Feature-Sets (intersection|union)
+feature_set_enforcement:
+  multi_policy: intersection
+
+# Trainingsplan (welche Datasets für welche Modelle verwendet werden)
+training: {}
+
+# Rundeneinstellungen
+rounds:
+  preflop_min_raise: 2        # Minimaler Raise-Betrag in Big Blinds (Preflop)
+  postflop_min_raise: 1       # Minimaler Raise-Betrag in Big Blinds (nach Flop)
+  time_limit_per_action: 30   # Zeitlimit pro Aktion in Sekunden (für Simulation)
+
+# Fortgeschrittene Einstellungen
+advanced:
+  allow_all_in: true          # Erlaubt All-in-Aktionen
+  allow_side_pots: true       # Erlaubt Sidepots
+  use_antes: false            # Antes verwenden
+  ante_amount: 10             # Höhe des Ante falls aktiviert
+  rake_percentage: 5          # Rake in Prozent (für echte Spiele)
+  max_rake: 50                # Maximaler Rake-Betrag
+
+# Turniermodus-Einstellungen (für zukünftige Implementierungen)
+tournament:
+  enabled: false              # Turniermodus aktivieren/deaktivieren
+  blind_increase_interval: 10 # Anzahl der Hände, nach denen die Blinds erhöht werden
+  blind_increase_factor: 1.5  # Faktor für die Erhöhung der Blinds

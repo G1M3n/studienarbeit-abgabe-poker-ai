@@ -1,0 +1,14 @@
+{
+  "timestamp": "20250917_112439",
+  "seed": 789,
+  "hands": 300,
+  "players": 2,
+  "p1": "model:xgboost",
+  "p2": "model:logreg",
+  "run_group": null,
+  "winrate_p1": 0.0,
+  "winrate_p2": 1.0,
+  "avg_chip_delta_p1": -88.16666666666667,
+  "avg_chip_delta_p2": 88.16666666666667,
+  "avg_pot_per_hand": 43.0
+}

@@ -1,0 +1,14 @@
+{
+  "timestamp": "20250917_151346",
+  "seed": 123,
+  "hands": 500,
+  "players": 2,
+  "p1": "model:deepcfr",
+  "p2": "model:logreg",
+  "run_group": "seed_analysis_123",
+  "winrate_p1": 0.928,
+  "winrate_p2": 0.072,
+  "avg_chip_delta_p1": -482.8,
+  "avg_chip_delta_p2": -1299.6,
+  "avg_pot_per_hand": 1073.6
+}

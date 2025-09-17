@@ -1,0 +1,23 @@
+{
+  "feature_names": [
+    "gap_size",
+    "hand_strength",
+    "high_card_value",
+    "is_postflop",
+    "is_preflop",
+    "low_card_value",
+    "num_players",
+    "overcards",
+    "position_strength",
+    "pot_after",
+    "pot_before",
+    "pot_odds",
+    "round_numeric",
+    "stack_to_pot_ratio",
+    "to_call"
+  ],
+  "feature_hash": "a660599711b76c4ab5c3b93111646973a2407ea12ab22f938b7d5e722bb93384",
+  "saved_at": "2025-09-13T15:49:29.166228",
+  "model_type": "xgboost_classifier",
+  "n_features": 15
+}
